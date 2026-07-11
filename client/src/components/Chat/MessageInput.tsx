@@ -12,7 +12,7 @@ export function MessageInput({ conversationId, onSendMessage }: MessageInputProp
   const [isTyping, setIsTyping] = useState(false);
   const { socket } = useSocket();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const typingTimeoutRef = useRef<NodeJS.Timeout>();
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
   const handleTyping = () => {
     if (!isTyping && socket) {
