@@ -2,6 +2,21 @@
 
 A full-featured messaging and calling application with text chat, voice calls, video calls, online status, read receipts, and file sharing.
 
+## Architecture
+
+```
+GitHub
+      │
+      ├───────────┴────────────┐
+      │                        │
+      ▼                        ▼
+Cloudflare Pages            Oracle Cloud VM
+(React + Vite)         (Express + Socket.IO)
+                               │
+                               ▼
+                        PostgreSQL
+```
+
 ## Features
 
 - **Real-time messaging** with Socket.IO
@@ -15,79 +30,119 @@ A full-featured messaging and calling application with text chat, voice calls, v
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 18, Vite, TailwindCSS |
-| Backend | Node.js, Express, Socket.IO |
-| Database | PostgreSQL (Prisma ORM) |
-| Cache | Redis |
-| Calling | WebRTC |
+| Layer | Technology | Hosting |
+|-------|-----------|---------|
+| Frontend | React 18, Vite, TailwindCSS | Cloudflare Pages |
+| Backend | Node.js, Express, Socket.IO | Oracle Cloud VM |
+| Database | PostgreSQL (Prisma ORM) | Oracle Cloud VM |
+| Cache | Redis (optional) | Oracle Cloud VM |
 
-## Prerequisites
+## Local Development
 
+### Prerequisites
 - Node.js 18+
-- PostgreSQL
-- Redis
+- PostgreSQL (or SQLite for quick start)
+- Redis (optional)
 
-## Setup
-
-### 1. Install dependencies
+### Setup
 
 ```bash
+# Clone the repo
+git clone https://github.com/yourusername/calling-appp.git
+cd calling-appp
+
+# Install dependencies
 npm install
 cd server && npm install
 cd ../client && npm install
+
+# Setup database (SQLite for local dev)
+cd server
+cp .env.example .env  # or create .env with:
+# DATABASE_URL="file:./dev.db"
+# JWT_SECRET="dev-secret"
+# JWT_REFRESH_SECRET="dev-refresh-secret"
+# CORS_ORIGIN="http://localhost:5173"
+
+npx prisma migrate dev --name init
+
+# Start development servers
+cd ..
+npm run dev
 ```
 
-### 2. Configure environment
+### Local URLs
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3001
 
-Edit `server/.env` with your database credentials:
+## Deployment
 
+### Frontend (Cloudflare Pages)
+
+1. Push code to GitHub
+2. Go to [Cloudflare Pages](https://dash.cloudflare.com/)
+3. Create new project → Connect to GitHub
+4. Set build settings:
+   - Build command: `cd client && npm install && npm run build`
+   - Build output directory: `client/dist`
+5. Add environment variable:
+   - `VITE_API_URL` = `https://your-backend-domain.com`
+
+### Backend (Oracle Cloud VM)
+
+1. SSH into your Oracle Cloud VM
+2. Run the deployment script:
+   ```bash
+   curl -sL https://raw.githubusercontent.com/yourusername/calling-appp/main/deploy-backend.sh | bash
+   ```
+3. Or manually:
+   ```bash
+   # Install Node.js, PostgreSQL, Redis
+   sudo apt update && sudo apt upgrade -y
+   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+   sudo apt install -y nodejs postgresql redis-server nginx
+
+   # Setup database
+   sudo -u postgres psql -c "CREATE USER callingapp WITH PASSWORD 'your_password';"
+   sudo -u postgres psql -c "CREATE DATABASE calling_app OWNER callingapp;"
+
+   # Clone and setup app
+   cd /opt
+   sudo git clone https://github.com/yourusername/calling-appp.git
+   cd calling-appp/server
+   npm install
+   npx prisma migrate deploy
+
+   # Configure .env with your database credentials and CORS_ORIGIN
+   # Start with PM2
+   pm2 start npx --name "chatconnect-api" -- tsx src/index.ts
+   pm2 save && pm2 startup
+   ```
+
+4. Configure Nginx reverse proxy (see `deploy-backend.sh`)
+5. Setup SSL with Let's Encrypt:
+   ```bash
+   sudo apt install certbot python3-certbot-nginx
+   sudo certbot --nginx -d your-domain.com
+   ```
+
+## Environment Variables
+
+### Server (.env)
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/calling_app?schema=public"
+DATABASE_URL="postgresql://user:pass@localhost:5432/calling_app?schema=public"
 REDIS_URL="redis://localhost:6379"
 JWT_SECRET="your-secret-key"
+JWT_REFRESH_SECRET="your-refresh-secret"
+JWT_EXPIRES_IN="7d"
+JWT_REFRESH_EXPIRES_IN="30d"
+PORT=3001
+CORS_ORIGIN="https://your-app.pages.dev"
 ```
 
-### 3. Setup database
-
-```bash
-cd server
-npx prisma migrate dev --name init
-```
-
-### 4. Start development servers
-
-```bash
-# Terminal 1 - Backend
-cd server && npm run dev
-
-# Terminal 2 - Frontend
-cd client && npm run dev
-```
-
-### 5. Open the app
-
-Visit http://localhost:5173
-
-## Project Structure
-
-```
-calling appp/
-├── server/                 # Backend
-│   ├── prisma/            # Database schema
-│   └── src/
-│       ├── config/        # Database, Redis, env
-│       ├── middleware/     # Auth, error handling
-│       ├── routes/        # REST API
-│       ├── services/      # Business logic
-│       └── socket/        # WebSocket handlers
-├── client/                 # Frontend
-│   └── src/
-│       ├── components/    # React components
-│       ├── contexts/      # Auth, Socket, Call
-│       ├── pages/         # Page components
-│       └── types/         # TypeScript types
+### Client (.env.production)
+```env
+VITE_API_URL=https://your-backend-domain.com
 ```
 
 ## API Endpoints

@@ -111,8 +111,8 @@ export async function searchUsers(query: string, currentUserId: string) {
   const users = await prisma.user.findMany({
     where: {
       OR: [
-        { username: { contains: query } },
-        { email: { contains: query } },
+        { username: { contains: query, mode: "insensitive" } },
+        { email: { contains: query, mode: "insensitive" } },
       ],
       id: { not: currentUserId },
     },

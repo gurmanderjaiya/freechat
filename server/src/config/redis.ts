@@ -1,8 +1,12 @@
-// In-memory fallback when Redis is not available
+import { createClient, type RedisClientType } from "redis";
+
+let redisClient: RedisClientType | null = null;
+let useRedis = true;
+
+// In-memory fallback
 const memoryStore = new Map<string, string | Set<string>>();
 
-export async function getRedisClient() {
-  // Return a simple in-memory client interface
+function createMemoryClient() {
   return {
     async get(key: string): Promise<string | null> {
       const val = memoryStore.get(key);
@@ -48,4 +52,34 @@ export async function getRedisClient() {
       return [];
     },
   };
+}
+
+export async function getRedisClient() {
+  const redisUrl = process.env.REDIS_URL;
+
+  // If no Redis URL configured, use in-memory
+  if (!redisUrl || !useRedis) {
+    return createMemoryClient();
+  }
+
+  if (!redisClient) {
+    try {
+      redisClient = createClient({ url: redisUrl });
+      redisClient.on("error", (err) => {
+        console.error("Redis Client Error:", err);
+        useRedis = false;
+        redisClient = null;
+      });
+      redisClient.on("connect", () => {
+        console.log("Redis connected");
+      });
+      await redisClient.connect();
+    } catch (error) {
+      console.error("Failed to connect to Redis, using in-memory fallback");
+      useRedis = false;
+      return createMemoryClient();
+    }
+  }
+
+  return redisClient;
 }

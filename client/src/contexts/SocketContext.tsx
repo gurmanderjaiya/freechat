@@ -28,8 +28,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const token = localStorage.getItem("accessToken");
     if (!token) return;
 
-    const newSocket = io(window.location.origin, {
+    const API_URL = import.meta.env.VITE_API_URL || window.location.origin;
+    const newSocket = io(API_URL, {
       auth: { token },
+      transports: ["websocket", "polling"],
     });
 
     newSocket.on("connect", () => {
